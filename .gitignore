@@ -1,26 +1,84 @@
+# ============================================================
+#  rollup-karaoke-captions skill (ferchorama/rollup-karaoke-captions)
+#  Tracked on purpose: SKILL.md, README.md, references/,
+#  scripts/*.py (incl. test_smoke.py), pyproject.toml, uv.lock,
+#  setup.*, .env.example, and assets/fonts + assets/logo.
+#  Everything below is machine-local, generated, or a backup.
+# ============================================================
+
+# ---- skill-local toolchain (rebuilt by setup.ps1 / setup.sh) ----
+# uv, portable Node, npm deps, Playwright Chromium, ffmpeg.
 .tools/
 .venv/
 node_modules/
+.uv-cache/
+.python-version
+
+# ---- Python bytecode & caches ------------------------------
 __pycache__/
 *.py[cod]
+*$py.class
 .pytest_cache/
+.mypy_cache/
 .ruff_cache/
 .coverage
+.coverage.*
+htmlcov/
+
+# ---- secrets -----------------------------------------------
 .env
 .env.*
 !.env.example
+*.local.json
+
+# ---- media sources and renders -----------------------------
+# The caption burn writes a deliverable MP4 next to its source;
+# session clips, WAVs and transcripts are inputs, never committed.
+# .png (assets/logo) and .ttf (assets/fonts) are NOT matched.
 *.mp4
 *.mov
 *.mkv
 *.webm
+*.m4v
+*.avi
+*.wav
+*.m4a
+*.aac
+*.flac
+*.mp3
+*.srt
+*.vtt
+*.ass
+
+# ---- generated scratch / QC --------------------------------
 work/
 out/
+*.framed.json
+words_*.json
+qc_*.json
+contact_sheet*.png
+
+# ---- backups and junk --------------------------------------
 *.bak
+*.bak_*
+*.bak.*
+*.orig
+*.rej
+*.patch
+*.diff
 *.tmp
+*.temp
 *.log
+logs/
+*.swp
+*.swo
 *~
+*.pid
 .DS_Store
+._*
 Thumbs.db
+ehthumbs.db
 desktop.ini
 .vscode/
 .idea/
+*.code-workspace
