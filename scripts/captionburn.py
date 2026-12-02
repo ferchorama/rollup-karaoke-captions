@@ -236,7 +236,8 @@ def _composite_clipped(dst, src, px: int, py: int) -> None:
 
 def logo_layer(logo_path, W: int, H: int, ink_h_of_h: float = LOGO_INK_H_OF_H,
                margin_x_of_w: float = LOGO_MARGIN_X_OF_W,
-               margin_y_of_h: float = LOGO_MARGIN_Y_OF_H):
+               margin_y_of_h: float = LOGO_MARGIN_Y_OF_H,
+               opacity: float = 1.0):
     """Full-frame RGBA layer with the logo in the top-left corner, anchored by its ink box.
 
     Returns (layer, info). `info` carries the numbers worth printing: the final ink box in frame
@@ -245,6 +246,11 @@ def logo_layer(logo_path, W: int, H: int, ink_h_of_h: float = LOGO_INK_H_OF_H,
     from PIL import Image
 
     lg = Image.open(logo_path).convert("RGBA")
+    opacity = min(1.0, max(0.0, float(opacity)))
+    if opacity < 1.0:
+        # scale the alpha channel only: the mark keeps its shape and colour, it just sits back
+        r, g, b, a = lg.split()
+        lg = Image.merge("RGBA", (r, g, b, a.point(lambda v: round(v * opacity))))
     ow, oh = lg.size
     x0, y0, x1, y1 = ink_bbox(lg)
     scale = ink_h_of_h * H / (y1 - y0)          # one scale for both axes: never distorts
@@ -561,7 +567,8 @@ def resolve_logo(a, W: int, H: int):
         return None, None
     layer, info = logo_layer(p, W, H, getattr(a, "logo_ink_h", LOGO_INK_H_OF_H),
                              getattr(a, "logo_mx", LOGO_MARGIN_X_OF_W),
-                             getattr(a, "logo_my", LOGO_MARGIN_Y_OF_H))
+                             getattr(a, "logo_my", LOGO_MARGIN_Y_OF_H),
+                             float(getattr(a, "logo_opacity", 1.0)))
     print(f"[logo] {describe_logo(p, info, W, H)}")
     return layer, info
 
@@ -646,7 +653,7 @@ def cmd_burn(a) -> None:
 
     mov = tmp / "ovl.mov"
     _run(["ffmpeg", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(lst),
-          "-vsync", "vfr", "-c:v", "qtrle", "-pix_fmt", "rgba", str(mov), "-y"])
+          "-fps_mode", "vfr", "-c:v", "qtrle", "-pix_fmt", "rgba", str(mov), "-y"])
 
     acodec = ["-c:a", "copy"] if info["has_audio"] else ["-an"]
     _run(["ffmpeg", "-v", "error", "-i", str(a.src), "-i", str(mov),
@@ -810,6 +817,9 @@ def main(argv=None) -> None:
                        help="logo left rim as a fraction of frame width (default %(default)s)")
         p.add_argument("--logo-my", type=float, default=LOGO_MARGIN_Y_OF_H,
                        help="logo top rim as a fraction of frame height (default %(default)s)")
+        p.add_argument("--logo-opacity", type=float, default=1.0,
+                       help="logo opacity, 0..1 (default 1.0). Scales the mark's alpha only, so "
+                            "shape, size and position are unchanged")
         if need_out:
             p.add_argument("--out", required=True)
 
@@ -834,6 +844,7 @@ def main(argv=None) -> None:
     l.add_argument("--logo-ink-h", type=float, default=LOGO_INK_H_OF_H)
     l.add_argument("--logo-mx", type=float, default=LOGO_MARGIN_X_OF_W)
     l.add_argument("--logo-my", type=float, default=LOGO_MARGIN_Y_OF_H)
+    l.add_argument("--logo-opacity", type=float, default=1.0)
     l.add_argument("--crf", type=int, default=17)
     l.add_argument("--preset", default="medium")
     l.add_argument("--encoder", choices=("libx264", "nvenc"), default="libx264")
