@@ -1,0 +1,27 @@
+# Source files are LF; assets are binary.
+#
+# Without this, a Windows editor or `Set-Content` rewrites a file with CRLF and git reports
+# every line as changed: adding `--logo-opacity` to captionburn.py once produced an
+# 862-insertion / 851-deletion diff for 14 real lines.
+#
+# `*.ps1` is deliberately excluded: PowerShell is happy either way and the committed files
+# are CRLF, so normalising them would add churn for no benefit.
+* text=auto eol=lf
+*.ps1 -text
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.ico binary
+*.mp4 binary
+*.mov binary
+*.wav binary
+*.mp3 binary
+*.m4a binary
+*.ttf binary
+*.woff binary
+*.woff2 binary
+*.pdf binary
+*.zip binary
