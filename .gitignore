@@ -7,7 +7,10 @@
 # ============================================================
 
 # ---- skill-local toolchain (rebuilt by setup.ps1 / setup.sh) ----
-# uv, portable Node, npm deps, Playwright Chromium, ffmpeg.
+# The env lives in the PROJECT the skill is used in: <work>/.rollup-env/karaoke-captions/
+# (.venv, .tools, node, ffmpeg, Playwright). The entries below are the legacy
+# in-skill locations, kept so an old checkout never commits them.
+.rollup-env/
 .tools/
 .venv/
 node_modules/

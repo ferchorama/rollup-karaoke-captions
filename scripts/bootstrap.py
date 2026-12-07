@@ -27,6 +27,9 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import workenv  # noqa: E402
+
 NODE_VERSION = "22.23.5"  # Node.js 22 LTS (Jod), pinned
 PYTHON_VERSION = "3.12"
 UV_INSTALL_URL_PS1 = "https://astral.sh/uv/install.ps1"
@@ -56,7 +59,7 @@ def skill_root() -> Path:
 
 
 def tools_dir() -> Path:
-    return skill_root() / ".tools"
+    return workenv.env_home() / "tools"
 
 
 def log(msg: str) -> None:
@@ -117,7 +120,7 @@ def install_uv() -> Path:
         return existing
     dest = tools_dir() / "uv"
     dest.mkdir(parents=True, exist_ok=True)
-    log("installing uv into .tools/uv (no PATH changes)")
+    log("installing uv into the project env (no PATH changes)")
     env = os.environ.copy()
     env["UV_INSTALL_DIR"] = str(dest)
     env["UV_NO_MODIFY_PATH"] = "1"
@@ -143,25 +146,24 @@ def install_uv() -> Path:
             if alt.is_file():
                 exe = alt
     if not exe.is_file():
-        raise RuntimeError("uv install finished but the binary was not found in .tools/uv")
+        raise RuntimeError("uv install finished but the binary was not found in the env tools dir")
     return exe
 
 
 # ----- Python venv via uv --------------------------------------------------
 
 def uv_env(uv: Path) -> dict:
-    tools = tools_dir()
-    env = os.environ.copy()
-    env["UV_CACHE_DIR"] = str(tools / "cache" / "uv")
-    env["UV_PYTHON_INSTALL_DIR"] = str(tools / "python")
-    env["UV_LINK_MODE"] = "copy"
-    env["UV_PYTHON_PREFERENCE"] = "only-managed"
-    return env
+    return workenv.apply_uv_env(workenv.env_home(), os.environ.copy()) | {
+        "UV_PYTHON_PREFERENCE": "only-managed",
+    }
 
 
 def ensure_venv(uv: Path) -> Path:
     root = skill_root()
-    venv = root / ".venv"
+    home = workenv.env_home()
+    # The venv lives in the project's env, not next to the skill's pyproject.toml.
+    # UV_PROJECT_ENVIRONMENT is what makes `uv sync` respect that.
+    venv = home / "venv"
     py = venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     env = uv_env(uv)
     pyproject = root / "pyproject.toml"
@@ -175,9 +177,7 @@ def ensure_venv(uv: Path) -> Path:
         if not py.is_file():
             run([str(uv), "venv", str(venv), "--python", PYTHON_VERSION, "--python-preference", "only-managed"], env=env)
     if not py.is_file():
-        # uv sync should have created .venv
-        if not py.is_file():
-            run([str(uv), "venv", str(venv), "--python", PYTHON_VERSION, "--python-preference", "only-managed"], env=env)
+        run([str(uv), "venv", str(venv), "--python", PYTHON_VERSION, "--python-preference", "only-managed"], env=env)
     if not py.is_file():
         raise RuntimeError(f"venv python missing at {py}")
     log(f"python: {py}")
@@ -260,7 +260,7 @@ def install_node() -> Path:
     archive = tools_dir() / "cache" / f"node-v{NODE_VERSION}.{ext}"
     if not archive.is_file():
         download(url, archive)
-    log(f"extracting Node {NODE_VERSION} into .tools/node")
+    log(f"extracting Node {NODE_VERSION} into the env tools node dir")
     tmp = tools_dir() / "cache" / "node-extract"
     if tmp.exists():
         shutil.rmtree(tmp, ignore_errors=True)
@@ -443,11 +443,11 @@ def install_ffmpeg() -> tuple[Path, Path]:
     else:
         raise RuntimeError(
             f"No portable ffmpeg build is configured for {_plat_key()}. "
-            "Put ffmpeg and ffprobe in .tools/ffmpeg/bin and re-run setup."
+            "Put ffmpeg and ffprobe in the env tools/ffmpeg/bin and re-run setup."
         )
     ff, fp = find_ffmpeg_pair()
     if not ff or not fp:
-        raise RuntimeError("ffmpeg install finished but ffmpeg/ffprobe are missing from .tools/ffmpeg/bin")
+        raise RuntimeError("ffmpeg install finished but ffmpeg/ffprobe are missing from the env tools/ffmpeg/bin")
     log(f"ffmpeg: {ff}")
     log(f"ffprobe: {fp}")
     return ff, fp
@@ -456,8 +456,10 @@ def install_ffmpeg() -> tuple[Path, Path]:
 # ----- env file + dotenv check --------------------------------------------
 
 def write_env_files(node_exe: Path | None, ff: Path, fp: Path, py: Path, chrome: Path | None) -> None:
-    tools = tools_dir()
     root = skill_root()
+    home = workenv.env_home()
+    tools = home / "tools"
+    cache = home / "cache"
     env_vars = {
         "HYPERFRAMES_NO_TELEMETRY": "1",
         "HYPERFRAMES_SKIP_SKILLS": "1",
@@ -465,13 +467,16 @@ def write_env_files(node_exe: Path | None, ff: Path, fp: Path, py: Path, chrome:
         "FFMPEG_BINARY": str(ff),
         "FFPROBE_BINARY": str(fp),
         "PLAYWRIGHT_BROWSERS_PATH": str(tools / "playwright"),
-        "XDG_CACHE_HOME": str(tools / "cache"),
-        "UV_CACHE_DIR": str(tools / "cache" / "uv"),
-        "UV_PYTHON_INSTALL_DIR": str(tools / "python"),
+        "XDG_CACHE_HOME": str(cache),
+        "UV_CACHE_DIR": str(cache / "uv"),
+        "UV_PYTHON_INSTALL_DIR": str(home / "python"),
+        "UV_PROJECT_ENVIRONMENT": str(home / "venv"),
+        "ROLLUP_ENV_HOME": str(home),
+        "ROLLUP_WORK_DIR": str(workenv.work_root()),
     }
     if node_exe:
         env_vars["NODE_BINARY"] = str(node_exe)
-        env_vars["npm_config_cache"] = str(tools / "cache" / "npm")
+        env_vars["npm_config_cache"] = str(cache / "npm")
     if chrome:
         env_vars["HF_CHROME"] = str(chrome)
         env_vars["PUPPETEER_EXECUTABLE_PATH"] = str(chrome)
@@ -488,13 +493,8 @@ def write_env_files(node_exe: Path | None, ff: Path, fp: Path, py: Path, chrome:
 
     ps = tools / "env.ps1"
     ps_lines = [
-        "# Auto-generated by scripts/bootstrap.py. Dot-source:  . .\\ .tools\\env.ps1".replace("\\ ", ""),
-        f"$Skill = Split-Path -Parent $PSScriptRoot",
-    ]
-    # fix the comment - I'll write a clean one
-    ps_lines = [
-        "# Auto-generated by scripts/bootstrap.py. Dot-source from the skill folder:",
-        "#   . .\\.tools\\env.ps1",
+        "# Auto-generated by scripts/bootstrap.py (environment lives in the project, not the skill).",
+        f"#   . {ps}",
         "$SkillRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path",
     ]
     for d in path_dirs:
@@ -505,9 +505,9 @@ def write_env_files(node_exe: Path | None, ff: Path, fp: Path, py: Path, chrome:
 
     sh = tools / "env.sh"
     sh_lines = [
-        "# Auto-generated by scripts/bootstrap.py. Source from the skill folder:",
-        "#   source .tools/env.sh",
-        'SKILL_ROOT="$(cd "$(dirname "$0")/.." && pwd)"',
+        "# Auto-generated by scripts/bootstrap.py (environment lives in the project, not the skill).",
+        f"#   source {sh}",
+        'SKILL_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"',
     ]
     for d in path_dirs:
         sh_lines.append(f'export PATH="{d}:$PATH"')
@@ -555,7 +555,8 @@ def main() -> int:
     os.chdir(root)
     log(f"skill folder: {root}")
     tools_dir().mkdir(parents=True, exist_ok=True)
-    (tools_dir() / "cache").mkdir(parents=True, exist_ok=True)
+    (workenv.env_home() / "cache").mkdir(parents=True, exist_ok=True)
+    log(f"env home: {workenv.env_home()}")
 
     uv = install_uv()
     log(f"uv: {uv} ({subprocess.check_output([str(uv), '--version'], text=True).strip()})")
@@ -587,10 +588,10 @@ def main() -> int:
         log(f"  chrome   {chrome}")
     log("Activate them in a new shell with:")
     if os.name == "nt":
-        log("  . .\\.tools\\env.ps1")
+        log(f"  . {tools_dir() / 'env.ps1'}")
     else:
-        log("  source .tools/env.sh")
-    log("Or just import scripts/tooling.py (it reads .tools/env.json).")
+        log(f"  source {tools_dir() / 'env.sh'}")
+    log(f"Or just import scripts/tooling.py (it reads {tools_dir() / 'env.json'}).")
 
     if missing:
         warn_user(

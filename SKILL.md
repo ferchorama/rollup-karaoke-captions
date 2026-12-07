@@ -22,17 +22,19 @@ powershell -ExecutionPolicy Bypass -File .\setup.ps1
 ./setup.sh
 ```
 
-Setup is idempotent and stays inside `.tools/` and `.venv/`. It needs no admin
+Setup is idempotent and stays inside `<project>/.rollup-env/karaoke-captions/`, never
+inside this skill folder. Run it from the project folder; if the current folder is the
+skills library it stops and asks for `-Work <project>`. It needs no admin
 rights and does not change the system PATH. Involve the user only when something
 strictly requires them, and say exactly why (an API key, an admin prompt if no
 user-space option exists, or a license acceptance). After setup:
 
-```bash
+```powershell
 # Windows PowerShell
-. .\.tools\env.ps1
+. <project>\.rollup-env\karaoke-captions\tools\env.ps1
 
 # macOS / Linux
-source .tools/env.sh
+source <project>/.rollup-env/karaoke-captions/tools/env.sh
 ```
 
 `scripts/tooling.py` also resolves ffmpeg and the venv automatically.

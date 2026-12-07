@@ -21,16 +21,17 @@ chmod +x setup.sh && ./setup.sh
 ```
 
 Setup is idempotent. It installs `uv`, a managed Python 3.12, Pillow and numpy in
-`.venv/`, and a portable `ffmpeg` / `ffprobe` in `.tools/ffmpeg`.
+`<project>/.rollup-env/karaoke-captions/venv/`, and a portable `ffmpeg` / `ffprobe` in
+`<project>/.rollup-env/karaoke-captions/tools/ffmpeg`. Never inside this skill folder.
 
-Then load the local tools:
+Then load the local tools (setup prints the exact path):
 
-```bash
+```powershell
 # Windows PowerShell
-. .\.tools\env.ps1
+. <project>\.rollup-env\karaoke-captions\tools\env.ps1
 
 # macOS / Linux
-source .tools/env.sh
+source <project>/.rollup-env/karaoke-captions/tools/env.sh
 ```
 
 `scripts/tooling.py` resolves the same paths automatically.

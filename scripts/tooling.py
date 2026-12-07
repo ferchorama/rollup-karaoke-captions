@@ -1,7 +1,8 @@
-"""Resolve skill-local tools (ffmpeg, ffprobe, node, npx, hyperframes, venv Python).
+"""Resolve the project's tools (ffmpeg, ffprobe, node, npx, hyperframes, venv Python).
 
-Scripts should call tooling.activate() early so subprocess calls can use short names
-like 'ffmpeg' and 'node'. Nothing here assumes a global install.
+The environment lives in the project the skill is used in, never inside the skill
+folder: see workenv.py. Scripts should call tooling.activate() early so subprocess
+calls can use short names like 'ffmpeg' and 'node'. Nothing here assumes a global install.
 """
 from __future__ import annotations
 
@@ -11,6 +12,9 @@ import shutil
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import workenv  # noqa: E402
+
 _ACTIVATED = False
 
 
@@ -18,8 +22,12 @@ def skill_root() -> Path:
     return Path(__file__).resolve().parent.parent
 
 
+def env_home() -> Path:
+    return workenv.env_home()
+
+
 def tools_dir() -> Path:
-    return skill_root() / ".tools"
+    return env_home() / "tools"
 
 
 def _env_file() -> Path:
@@ -58,29 +66,19 @@ def _apply_env_json() -> dict:
 def _bin_candidates() -> list[Path]:
     root = skill_root()
     tools = tools_dir()
-    home = Path(os.environ.get("ROLLUP_ENV_HOME") or "")
-    extras: list[Path] = []
-    if home:
-        extras.extend([
-            home / "venv" / ("Scripts" if os.name == "nt" else "bin"),
-            home / "tools" / "ffmpeg" / "bin",
-            home / "uv",
-        ])
+    venv_bin = env_home() / "venv" / ("Scripts" if os.name == "nt" else "bin")
     return [
         tools / "ffmpeg" / "bin",
         tools / "node",
         tools / "node" / "bin",
         tools / "uv",
-        root / ".venv" / ("Scripts" if os.name == "nt" else "bin"),
-        root / ".rollup-intro-env" / "venv" / ("Scripts" if os.name == "nt" else "bin"),
-        root / ".rollup-intro-env" / "tools" / "ffmpeg" / "bin",
+        venv_bin,
         root / "node_modules" / ".bin",
-        *extras,
     ]
 
 
 def activate() -> None:
-    """Prepend skill-local tool bins to PATH and load .env / .tools/env.json."""
+    """Prepend the project env's tool bins to PATH and load .env / the env's env.json."""
     global _ACTIVATED
     _load_dotenv()
     _apply_env_json()
@@ -93,7 +91,7 @@ def activate() -> None:
     pw = tools_dir() / "playwright"
     if pw.is_dir():
         os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(pw))
-    cache = tools_dir() / "cache"
+    cache = env_home() / "cache"
     if cache.is_dir():
         os.environ.setdefault("XDG_CACHE_HOME", str(cache))
     _ACTIVATED = True
@@ -126,7 +124,7 @@ def ffmpeg() -> str:
     if not path:
         raise FileNotFoundError(
             "ffmpeg not found. Run setup.ps1 or ./setup.sh from the skill folder "
-            "(it installs a portable copy into .tools/ffmpeg)."
+            "(it installs a portable copy into the project env's tools/ffmpeg)."
         )
     return path
 
@@ -152,7 +150,7 @@ def node() -> str:
     if not path:
         raise FileNotFoundError(
             "Node.js not found. Run setup.ps1 or ./setup.sh from the skill folder "
-            "(it installs a portable Node into .tools/node)."
+            "(it installs a portable Node into the project env's tools/node)."
         )
     return path
 
@@ -176,15 +174,8 @@ def npx() -> str:
 def venv_python() -> Path:
     if not _ACTIVATED:
         activate()
-    root = skill_root()
-    cands = [
-        root / ".venv" / ("Scripts" if os.name == "nt" else "bin") / ("python.exe" if os.name == "nt" else "python"),
-        root / ".rollup-intro-env" / "venv" / ("Scripts" if os.name == "nt" else "bin") / ("python.exe" if os.name == "nt" else "python"),
-    ]
-    for c in cands:
-        if c.is_file():
-            return c
-    return Path(sys.executable)
+    py = workenv.venv_python()
+    return py if py.is_file() else Path(sys.executable)
 
 
 def hyperframes_cmd() -> list[str]:
