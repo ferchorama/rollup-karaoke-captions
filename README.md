@@ -61,6 +61,6 @@ and the names-and-terms pass (`scripts/edit_words.py`).
 | `scripts/captionburn.py` | renderer, burn, preview, QC, logo pass |
 | `scripts/edit_words.py` | transcript pass: merge / phrase / spell |
 | `references/` | measured style spec and transcript-edit guide |
-| `assets/fonts/`, `assets/logo/` | Barlow Bold (OFL) and the corner bug |
+| `assets/fonts/`, `assets/logo/` | Montserrat Black (default) and Barlow Bold (reference face), both OFL, and the corner bug |
 | `pyproject.toml`, `uv.lock` | pinned Python deps |
 | `.env.example` | optional API keys |

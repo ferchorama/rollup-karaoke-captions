@@ -22,7 +22,7 @@ and as a ratio of cap height so it scales to any output size.
 
 | Property | 1080p | ratio of cap |
 |---|---|---|
-| Font | **Barlow** Bold (700) | — |
+| Font | **Montserrat Black** (900) — house default (user decision, 2026-12-08). The reference clip measures as **Barlow** Bold (700), see below; `--font barlow` reproduces it | — |
 | Case | UPPERCASE only | — |
 | Cap height | 49 px | 1.00 |
 | Outline (inactive) | black, **3 px** | 0.061 |
@@ -31,6 +31,15 @@ and as a ratio of cap height so it scales to any output size.
 | Tracking | **−0.01 em** (i.e. essentially none) | — |
 | Shadow / glow / scrim | **none** | — |
 | Animation | **none** — type is static, only the box moves | — |
+
+### House default vs. the reference face
+
+The user made Montserrat Black the default caption face on 2026-12-08 ("Make that the default font
+of the karaoke captions skill"), after seeing it in this layout. Everything else in this spec is
+unchanged: cap height, outline, box padding, tracking (−0.01 em), paging and placement are all
+ratios of the cap height and apply to either face. Montserrat Black is wider, so the same 86 %
+rule gives shorter pages. The measurement below still stands as the record of what the reference
+clip used, and `--font barlow` matches it.
 
 ### On the font — corrected fit
 

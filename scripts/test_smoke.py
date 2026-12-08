@@ -40,9 +40,11 @@ try:
 except FileNotFoundError as e:
     ok("ffmpeg/ffprobe", False, str(e))
 
-font = SKILL / "assets" / "fonts" / "Barlow-Bold.ttf"
+font = SKILL / "assets" / "fonts" / "Montserrat-Black.ttf"       # house default
+ref_font = SKILL / "assets" / "fonts" / "Barlow-Bold.ttf"        # --font barlow
 logo = SKILL / "assets" / "logo" / "the_rollup_logo_white_dropshadow.png"
-ok("bundled font", font.is_file(), str(font))
+ok("bundled font (default)", font.is_file(), str(font))
+ok("bundled font (reference)", ref_font.is_file(), str(ref_font))
 ok("bundled logo", logo.is_file(), str(logo))
 
 r = subprocess.run([sys.executable, str(SCRIPTS / "captionburn.py"), "-h"],

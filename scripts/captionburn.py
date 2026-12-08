@@ -43,6 +43,9 @@ PAD_X = 6 / 49                # left/right inside the box
 # reference crop are 4-6 px of visible air, so that derivation collapsed every glyph into one
 # black mass. Fitting ink width AND gap structure AND mask shape together puts the reference face
 # at Barlow Bold with essentially no tracking (see references/style-spec.md).
+# The HOUSE DEFAULT face is Montserrat Black (user decision, 2026-12-08: "make that the default
+# font"), set at the same ~0 tracking -- never the -0.14 em squeeze. Barlow Bold stays available
+# as `--font barlow` when a job must match the reference clip itself.
 TRACKING = -0.01              # em
 YELLOW = (254, 237, 2)        # #FEEB02
 MAX_LINE = 0.86               # max line width as fraction of frame width
@@ -68,7 +71,21 @@ LOGO_INK_ALPHA = 128          # alpha at/above which a pixel counts as ink, not 
 DEFAULT_LOGO = (Path(__file__).resolve().parent.parent / "assets" / "logo"
                 / "the_rollup_logo_white_dropshadow.png")
 
-FONT = Path(__file__).resolve().parent.parent / "assets" / "fonts" / "Barlow-Bold.ttf"
+FONTS_DIR = Path(__file__).resolve().parent.parent / "assets" / "fonts"
+FONT = FONTS_DIR / "Montserrat-Black.ttf"          # house default (user, 2026-12-08)
+REFERENCE_FONT = FONTS_DIR / "Barlow-Bold.ttf"     # the face measured off the reference clip
+FONT_ALIASES = {"montserrat": FONT, "barlow": REFERENCE_FONT, "reference": REFERENCE_FONT}
+
+
+def resolve_font(a) -> Path:
+    """--font: an alias (montserrat | barlow | reference) or a .ttf/.otf path. Default: FONT."""
+    v = getattr(a, "font", None)
+    if not v:
+        return FONT
+    p = FONT_ALIASES.get(str(v).lower(), Path(v))
+    if not Path(p).is_file():
+        sys.exit(f"[font] not found: {v}")
+    return Path(p)
 
 
 # --------------------------------------------------------------------------------------------
@@ -578,8 +595,10 @@ def cmd_preview(a) -> None:
 
     info = probe(Path(a.src))
     words = load_words(a)
-    pages = build_pages(words, info["W"], info["H"])
+    font_path = resolve_font(a)
+    pages = build_pages(words, info["W"], info["H"], font_path)
     base_h, why = resolve_baseline(a, info, Path(a.src))
+    print(f"[preview] font: {font_path.name}")
     print(f"[preview] placement: {why} -> baseline {base_h*100:.1f}% of frame")
     logo, _ = resolve_logo(a, info["W"], info["H"])
 
@@ -594,8 +613,8 @@ def cmd_preview(a) -> None:
     _run(["ffmpeg", "-v", "error", "-ss", f"{t:.3f}", "-i", str(a.src),
           "-frames:v", "1", str(png), "-y"])
     base = Image.open(png).convert("RGBA")
-    ov = render_state(page["words"], idx, info["W"], info["H"], baseline_of_h=base_h,
-                      logo=logo)
+    ov = render_state(page["words"], idx, info["W"], info["H"], font_path=font_path,
+                      baseline_of_h=base_h, logo=logo)
     Image.alpha_composite(base, ov).convert("RGB").save(png)
 
     print(f"[preview] t={t:.3f}s  page words={[w['text'] for w in page['words']]}")
@@ -608,7 +627,9 @@ def cmd_burn(a) -> None:
     words = load_words(a)
     if not words:
         sys.exit("[burn] no words")
-    pages = build_pages(words, W, H)
+    font_path = resolve_font(a)
+    print(f"[burn] font: {font_path.name}")
+    pages = build_pages(words, W, H, font_path)
     base_h, why = resolve_baseline(a, info, Path(a.src))
     logo, _ = resolve_logo(a, W, H)
     print(f"[burn] {len(words)} words -> {len(pages)} pages, {W}x{H} @ {info['fps']:.2f}fps")
@@ -638,7 +659,8 @@ def cmd_burn(a) -> None:
         for j, w in enumerate(page["words"]):
             start = max(w["start"], page["start"])
             end = page["end"] if j == len(page["words"]) - 1 else page["words"][j + 1]["start"]
-            emit(render_state(page["words"], j, W, H, baseline_of_h=base_h, logo=logo),
+            emit(render_state(page["words"], j, W, H, font_path=font_path, baseline_of_h=base_h,
+                              logo=logo),
                  end - start)
         cursor = page["end"]
     if info["dur"] > cursor:
@@ -807,6 +829,9 @@ def main(argv=None) -> None:
         p.add_argument("--placement", choices=("auto", "bottom", "mid"), default="auto",
                        help="auto (default): bottom safe rim unless the clip already has "
                             "graphics down there; bottom: always bottom; mid: reference 66.8%%")
+        p.add_argument("--font", help="caption face: montserrat (default, Montserrat Black), "
+                                      "barlow / reference (Barlow Bold, the measured reference "
+                                      "face), or a path to a .ttf/.otf")
         p.add_argument("--logo", help="override the bundled top-left logo PNG")
         p.add_argument("--no-logo", action="store_true",
                        help="burn without the bundled Rollup logo (the default is logo ON)")

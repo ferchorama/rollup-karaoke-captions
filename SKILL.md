@@ -66,7 +66,7 @@ Override when the automatic call is wrong:
 
 | Property | Value at 1920x1080 |
 |---|---|
-| Face | Barlow **Bold** (700), uppercase |
+| Face | **Montserrat Black** (900), uppercase — house default (user, 2026-12-08). `--font barlow` gives Barlow Bold, the face measured off the reference clip |
 | Cap height | **49 px** (4.537% of frame height) |
 | Baseline / cap-top | cap band **y 674–722** at the reference position (see Placement) |
 | Inactive word | `#FFFFFF`, fill only, **3 px** black outline |
@@ -128,8 +128,9 @@ see `references/style-spec.md` §"Rejected approaches".
 ## Requirements
 
 Run setup first. It provides a project-local Python 3.12, Pillow, numpy, and a
-portable ffmpeg/ffprobe. The bundled font is `assets/fonts/Barlow-Bold.ttf`
-(OFL — see `assets/fonts/OFL-Barlow.txt`).
+portable ffmpeg/ffprobe. The default font is `assets/fonts/Montserrat-Black.ttf` (OFL — see
+`assets/fonts/OFL.txt`); `assets/fonts/Barlow-Bold.ttf` (OFL — `OFL-Barlow.txt`) is the reference
+face, used with `--font barlow`.
 
 ## Inputs
 
@@ -264,8 +265,9 @@ scripts/edit_words.py         transcript pass: merge / phrase / spell, spec-driv
 references/style-spec.md      every measured number, and what was rejected
 references/transcript-edit.md names and terms: verification ladder, recurring ASR errors, the tool
 assets/logo/the_rollup_logo_white_dropshadow.png   the corner bug, burned by default
-assets/fonts/Barlow-Bold.ttf  the reference face
+assets/fonts/Montserrat-Black.ttf   the default face (house decision, user 2026-12-08)
+assets/fonts/OFL.txt
+assets/fonts/Barlow-Bold.ttf  the face measured off the reference clip (--font barlow)
 assets/fonts/OFL-Barlow.txt
-assets/fonts/Montserrat-Black.ttf   kept for reference only — see §"On the font" in the spec
 assets/fonts/OFL.txt
 ```
