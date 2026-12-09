@@ -9,6 +9,14 @@ Reference: `https://x.com/therollupco/status/2125221475476992326` (68 s, 1920x10
 Every number in `references/style-spec.md` was measured off that render at pixel level.
 
 
+## Where your files go
+
+Never inside this skill's folder. Write the captioned video next to its source as `<source name> captions vN.mp4`
+(a version that only goes up), unless the user names a folder or file; never overwrite the source
+or an earlier cut. Run setup from that same folder.
+Venvs and toolchains go in the project folder (the setup does this), never in the skill.
+Say the folder you used in your reply.
+
 ## Setup (run this first)
 
 The agent installs the toolchain itself into this folder. Do not ask the user to
